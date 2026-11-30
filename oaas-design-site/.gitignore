@@ -1,0 +1,4 @@
+node_modules/
+.next/
+# Copied from node_modules by scripts/copy-vendor.mjs on every dev run and build.
+public/vendor/
