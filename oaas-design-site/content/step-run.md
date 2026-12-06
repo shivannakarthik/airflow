@@ -164,15 +164,85 @@ dag = build_dag(__file__)
 
 A connection is a name the team creates in the product. The credential stays in the team namespace.
 
-The control plane keeps one record per name: the name, a type, an address, and a pointer to a Workload Identity or to a Kubernetes Secret name. That record holds no secret value. The team creates the Workload Identity binding, or the Secret, in their namespace, with their own tools.
+The platform record holds the name, the type, the address, and a pointer to a Workload Identity or a Kubernetes Secret name. The address is a project and a region, or a host and a database. The record does not hold the password or the key. The cell and the courier ticket carry the name and that pointer only.
 
 The workflow YAML and the JSON plan carry the name only. `submit_spark` says `connection: gcp-dataproc`. The SQL step says `sales-warehouse`.
 
 The cell's Airflow database stores no team connection. On a shared cell, a connection stored there could be read by any task in that cell. Connections Airflow itself keeps are platform-only, such as the runner gateway.
 
-At run, the courier ticket carries the step parameters, the connection name, and the pointer. It does not carry the key or the password. The step pod runs as that service account, or the runner reads only that named Secret when the name is on the team's namespace allow-list. Dataproc uses the pod's cloud credentials. SQL reads the host and the database from the record and the password from the Secret, inside the namespace. The program does not call Airflow's connection API, and it cannot see another team's secrets.
-
 Publish checks that a workflow names only connections that belong to its own team.
+
+**One Dataproc connection.** Team `data-platform`, namespace `data-platform`, workflow `nightly-dataproc-spark`, connection `gcp-dataproc`.
+
+The product record:
+
+```yaml
+name: gcp-dataproc
+type: google_dataproc
+project: retail-analytics-prod
+region: asia-south1
+identity:
+  kind: workload_identity
+  namespace: data-platform
+  service_account: dataproc-runner
+```
+
+The ServiceAccount is already in that namespace:
+
+```yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dataproc-runner
+  namespace: data-platform
+  annotations:
+    iam.gke.io/gcp-service-account: dataproc-runner@retail-analytics-prod.iam.gserviceaccount.com
+```
+
+That Google account may create clusters, submit jobs, and delete clusters in `retail-analytics-prod`.
+
+The workflow step names the connection and nothing else about the credential:
+
+```yaml
+- id: submit_spark
+  type: spark
+  after: [create_cluster, prepare_config]
+  connection: gcp-dataproc
+```
+
+At midnight the courier posts this ticket. The connection object is the name and the pointer: type, project, region, and service account. There is no key in the ticket.
+
+```json
+{
+  "team": "data-platform",
+  "namespace": "data-platform",
+  "workflow": "nightly-dataproc-spark",
+  "run_id": "scheduled__2026-12-06T00:00:00+05:30",
+  "step": "submit_spark",
+  "step_type": "spark",
+  "connection": {
+    "name": "gcp-dataproc",
+    "type": "google_dataproc",
+    "project": "retail-analytics-prod",
+    "region": "asia-south1",
+    "service_account": "dataproc-runner"
+  },
+  "params": {
+    "cluster": "nightly-sales",
+    "job": "sales-rollup"
+  }
+}
+```
+
+The program runs as `dataproc-runner` and calls Dataproc with the pod identity.
+
+A SQL step uses the same split. The record holds the host and the database. The pointer names a Secret. The program reads the password from that Secret, inside the namespace, and only when the name is on the team's namespace allow-list. It does not call Airflow's connection API, and it cannot see another team's secrets.
+
+**Who creates the Kubernetes service account.** This choice is open. It is separate from who starts the pod (section 4.6).
+
+The platform creates the account during onboarding, if WCNP grants a narrow create-and-annotate right in each served namespace. That right is smaller than create-pod. The Google identity is outside the namespace. A cloud admin or WCNP must create `dataproc-runner@retail-analytics-prod.iam.gserviceaccount.com` and grant Dataproc on the project. The platform can request that account and record the name. It cannot mint the Google identity from the namespace grant alone.
+
+The team, or the namespace template, creates the account. The platform needs no extra right. The team names the account on the connection. A missing binding shows up as a failed step.
 
 ### 4.3 How to read the edges
 

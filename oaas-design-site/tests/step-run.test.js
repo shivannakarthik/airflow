@@ -56,9 +56,17 @@ test("the shipped step-run note includes the stub, the plan, and cross-cell wait
   assert.match(md, /Option B\. A runner in the namespace pulls\./);
   assert.match(md, /What removes the disadvantage/);
   assert.match(md, /### 4\.2\.1 Connections/);
+  assert.match(md, /### 4\.3 How to read the edges/);
   assert.match(md, /### 4\.6 Who starts the pod/);
   assert.match(md, /The cell's Airflow database stores no team connection\./);
   assert.match(md, /names only connections that belong to its own team/);
+  assert.match(md, /type: google_dataproc/);
+  assert.match(md, /dataproc-runner@retail-analytics-prod\.iam\.gserviceaccount\.com/);
+  assert.match(md, /"step": "submit_spark"/);
+  assert.match(md, /There is no key in the ticket\./);
+  assert.match(md, /narrow create-and-annotate right/);
+  assert.match(md, /The team, or the namespace template, creates the account\./);
+  assert.match(md, /It cannot mint the Google identity from the namespace grant alone\./);
 });
 
 test("the step-run routes only name that document", () => {
