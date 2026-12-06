@@ -52,6 +52,9 @@ test("the shipped step-run note includes the stub, the plan, and cross-cell wait
   assert.match(md, /"cell_id": "cell-b"/);
   assert.match(md, /"upstream": \["wait_for_sales_load"\]/);
   assert.match(md, /"upstream": \["create_cluster", "prepare_config"\]/);
+  assert.match(md, /Option A\. The platform creates the step pod\./);
+  assert.match(md, /Option B\. A runner in the namespace pulls\./);
+  assert.match(md, /What removes the disadvantage/);
 });
 
 test("the step-run routes only name that document", () => {
