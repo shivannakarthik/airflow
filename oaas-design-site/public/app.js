@@ -2,6 +2,7 @@
   'use strict';
 
   const SOURCE_URL = 'doc.md';
+  const STEP_URL = 'step-run.md';
   const MERMAID_URL = 'vendor/mermaid/mermaid.min.js';
   const THEME_KEY = 'design-site:theme';
   const POSITION_KEY = 'design-site:position';
@@ -84,6 +85,9 @@
   const content = document.getElementById('content');
   const tocNav = document.getElementById('toc');
   const tocList = document.getElementById('toc-list');
+  const stepContent = document.getElementById('step-content');
+  const stepTocNav = document.getElementById('step-toc');
+  const stepTocList = document.getElementById('step-toc-list');
   const tocToggle = document.getElementById('toc-toggle');
   const tocExpand = document.getElementById('toc-expand');
   const docTitle = document.getElementById('doc-title');
@@ -94,6 +98,12 @@
 
   let headings = [];
   let tocLinks = new Map();
+  let stepHeadings = [];
+  let stepTocLinks = new Map();
+  let documentTitleText = 'Design document';
+  let stepTitleText = 'How a step runs';
+  let documentMetaText = '';
+  let stepMetaText = '';
   let diagrams = [];
   let diagramPass = 0;
   let mermaidLoading = null;
@@ -151,12 +161,13 @@
     return slug;
   }
 
-  function prepareHeadings(holder) {
-    const used = new Set(['top', 'toc', 'content']);
+  function prepareHeadings(holder, idPrefix = '') {
+    const used = new Set(['top', 'toc', 'content', 'step-run', 'step-run-layout', 'step-content', 'step-toc']);
     const found = [];
     holder.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((heading) => {
       const text = heading.textContent.trim();
-      heading.id = slugify(text, used);
+      const slug = slugify(text, used);
+      heading.id = idPrefix ? `${idPrefix}${slug}` : slug;
       const anchor = document.createElement('a');
       anchor.className = 'anchor';
       anchor.href = `#${heading.id}`;
@@ -292,12 +303,12 @@
 
   // ---------- Table of contents ----------
 
-  function buildToc() {
-    tocList.replaceChildren();
-    tocLinks = new Map();
+  function fillToc(list, linkMap, found) {
+    list.replaceChildren();
+    linkMap.clear();
     let currentSection = null;
 
-    headings.forEach((heading) => {
+    found.forEach((heading) => {
       if (heading.level !== 2 && heading.level !== 3) return;
       const item = document.createElement('li');
       item.className = `toc-h${heading.level}`;
@@ -305,10 +316,10 @@
       link.href = `#${heading.id}`;
       link.textContent = heading.text;
       item.append(link);
-      tocLinks.set(heading.id, link);
+      linkMap.set(heading.id, link);
 
       if (heading.level === 2 || !currentSection) {
-        tocList.append(item);
+        list.append(item);
         if (heading.level === 2) {
           currentSection = document.createElement('ol');
           item.append(currentSection);
@@ -319,14 +330,26 @@
     });
   }
 
+  function buildToc() {
+    fillToc(tocList, tocLinks, headings);
+  }
+
+  function paneState() {
+    if (document.body.dataset.view === 'step-run' && stepTocNav && stepHeadings.length) {
+      return { headings: stepHeadings, tocLinks: stepTocLinks, tocNav: stepTocNav };
+    }
+    return { headings, tocLinks, tocNav };
+  }
+
   function findCurrentHeading() {
+    const list = paneState().headings;
     let low = 0;
-    let high = headings.length - 1;
+    let high = list.length - 1;
     let current = null;
     while (low <= high) {
       const middle = (low + high) >> 1;
-      if (headings[middle].element.getBoundingClientRect().top <= HEADING_LINE + 1) {
-        current = headings[middle];
+      if (list[middle].element.getBoundingClientRect().top <= HEADING_LINE + 1) {
+        current = list[middle];
         low = middle + 1;
       } else {
         high = middle - 1;
@@ -336,24 +359,25 @@
   }
 
   function updateActiveHeading() {
+    const pane = paneState();
     const current = findCurrentHeading();
     const id = current ? current.id : null;
     if (id === activeId) return;
     activeId = id;
 
-    tocNav.querySelectorAll('a.active').forEach((link) => link.classList.remove('active'));
-    tocNav.querySelectorAll('.toc-h2.open').forEach((item) => item.classList.remove('open'));
+    pane.tocNav.querySelectorAll('a.active').forEach((link) => link.classList.remove('active'));
+    pane.tocNav.querySelectorAll('.toc-h2.open').forEach((item) => item.classList.remove('open'));
 
-    const link = id ? tocLinks.get(id) : null;
+    const link = id ? pane.tocLinks.get(id) : null;
     if (!link) return;
     link.classList.add('active');
     const section = link.closest('.toc-h2');
     if (section) section.classList.add('open');
 
     const linkBox = link.getBoundingClientRect();
-    const navBox = tocNav.getBoundingClientRect();
+    const navBox = pane.tocNav.getBoundingClientRect();
     if (linkBox.top < navBox.top + 48 || linkBox.bottom > navBox.bottom - 48) {
-      tocNav.scrollTop += linkBox.top - navBox.top - navBox.height / 2;
+      pane.tocNav.scrollTop += linkBox.top - navBox.top - navBox.height / 2;
     }
   }
 
@@ -367,6 +391,21 @@
   tocList.addEventListener('click', (event) => {
     if (event.target.closest('a')) setTocOpen(false);
   });
+  const stepTocBackdrop = document.getElementById('step-toc-backdrop');
+  if (stepTocBackdrop) stepTocBackdrop.addEventListener('click', () => setTocOpen(false));
+  if (stepTocList) {
+    stepTocList.addEventListener('click', (event) => {
+      if (event.target.closest('a')) setTocOpen(false);
+    });
+  }
+  const stepTocExpand = document.getElementById('step-toc-expand');
+  if (stepTocExpand && stepTocNav) {
+    stepTocExpand.addEventListener('click', () => {
+      const expanded = stepTocNav.classList.toggle('expand-all');
+      stepTocExpand.textContent = expanded ? 'Collapse' : 'Expand all';
+      stepTocExpand.setAttribute('aria-pressed', String(expanded));
+    });
+  }
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') setTocOpen(false);
   });
@@ -380,6 +419,7 @@
   // ---------- Reading position ----------
 
   function savePosition() {
+    if (document.body.dataset.view === 'step-run') return;
     if (!headings.length) return;
     const current = findCurrentHeading();
     const position = current
@@ -415,6 +455,10 @@
   // A reload returns to where the reader was, measured from the nearest heading so it survives
   // edits elsewhere in the document; a fresh visit follows the URL hash.
   function applyInitialPosition() {
+    if (document.body.dataset.view === 'step-run') {
+      updateActiveHeading();
+      return;
+    }
     const navigation = performance.getEntriesByType('navigation')[0];
     const saved = navigation && navigation.type === 'reload' ? readSavedPosition() : null;
     if (!saved) {
@@ -590,49 +634,138 @@
     content.replaceChildren(box);
   }
 
-  function showSourceTime(lastModified) {
+  function formatSaved(lastModified) {
     const saved = lastModified ? new Date(lastModified) : null;
-    if (!saved || Number.isNaN(saved.getTime())) return;
-    const formatted = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(saved);
-    docMeta.textContent = `Source saved ${formatted}`;
-    docMeta.title = 'The Markdown file is read fresh on every page load. Reload to see the latest revision.';
+    if (!saved || Number.isNaN(saved.getTime())) return '';
+    return `Source saved ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(saved)}`;
   }
 
-  function render(markdown, lastModified) {
+  function showSourceTime(lastModified) {
+    documentMetaText = formatSaved(lastModified);
+    if (!documentMetaText) return;
+    docMeta.title = 'The Markdown file is read fresh on every page load. Reload to see the latest revision.';
+    if (document.body.dataset.view !== 'step-run') docMeta.textContent = documentMetaText;
+  }
+
+  function syncChrome() {
+    const onStep = document.body.dataset.view === 'step-run';
+    const title = onStep ? stepTitleText : documentTitleText;
+    document.title = title;
+    docTitle.textContent = title;
+    docTitle.href = onStep ? '#step-run' : '#top';
+    docMeta.textContent = onStep ? stepMetaText : documentMetaText;
+  }
+
+  function scrollStepHash() {
+    if (!location.hash.startsWith('#step-run-')) return;
+    let id;
+    try {
+      id = decodeURIComponent(location.hash.slice(1));
+    } catch (error) {
+      return;
+    }
+    const target = document.getElementById(id);
+    if (target) target.scrollIntoView();
+  }
+
+  function onStepView(view) {
+    activeId = null;
+    syncChrome();
+    if (view === 'step-run') {
+      if (location.hash.startsWith('#step-run-')) scrollStepHash();
+      else window.scrollTo(0, 0);
+    } else if (view === 'document' && location.hash === '#document') {
+      window.scrollTo(0, 0);
+    }
+    updateActiveHeading();
+  }
+
+  // The architecture document and the step-run note share the renderer. Only the document
+  // announces design-site:rendered, so comments stay attached to that text.
+  function parseMarkdown(markdown, idPrefix) {
     window.marked.use({
       gfm: true,
-      // The document contains no intentional HTML; show any tag-like text literally instead of executing it.
       renderer: { html: (token) => escapeHtml(token.text) },
     });
 
     const holder = document.createElement('div');
     holder.innerHTML = window.marked.parse(stripFrontmatter(markdown));
 
-    const found = prepareHeadings(holder);
+    const found = prepareHeadings(holder, idPrefix);
     prepareTables(holder);
-    diagrams = prepareCode(holder);
+    const foundDiagrams = prepareCode(holder);
     prepareLinks(holder);
     linkSectionReferences(holder, found);
+    return { found, diagrams: foundDiagrams, nodes: [...holder.childNodes] };
+  }
 
-    content.replaceChildren(...holder.childNodes);
-    headings = found;
+  function render(markdown, lastModified) {
+    const parsed = parseMarkdown(markdown, '');
+    content.replaceChildren(...parsed.nodes);
+    headings = parsed.found;
+    diagrams = parsed.diagrams;
 
-    const title = found.find((heading) => heading.level === 1);
-    if (title) {
-      document.title = title.text;
-      docTitle.textContent = title.text;
-    }
+    const title = headings.find((heading) => heading.level === 1);
+    if (title) documentTitleText = title.text;
 
     buildToc();
-    // feedback.js listens for this to add its controls; it runs before the scroll position is applied
-    // so the controls cannot shift the page afterwards.
     document.dispatchEvent(
       new CustomEvent('design-site:rendered', {
-        detail: { headings: found, lastModified, title: title ? title.text : document.title },
+        detail: { headings, lastModified, title: title ? title.text : documentTitleText },
       })
     );
+    syncChrome();
     applyInitialPosition();
     renderDiagrams();
+  }
+
+  function renderStep(markdown, lastModified) {
+    if (!stepContent || !stepTocList) return;
+    const parsed = parseMarkdown(markdown, 'step-run-');
+    stepContent.replaceChildren(...parsed.nodes);
+    stepHeadings = parsed.found;
+    diagrams = diagrams.concat(parsed.diagrams);
+
+    const title = stepHeadings.find((heading) => heading.level === 1);
+    if (title) stepTitleText = title.text;
+    stepMetaText = formatSaved(lastModified);
+    fillToc(stepTocList, stepTocLinks, stepHeadings);
+    syncChrome();
+    if (parsed.diagrams.length) renderDiagrams();
+    if (document.body.dataset.view === 'step-run') onStepView('step-run');
+  }
+
+  function showStepError(title, detail) {
+    if (!stepContent) return;
+    const box = document.createElement('div');
+    box.className = 'error-box';
+    const heading = document.createElement('h2');
+    heading.textContent = title;
+    const text = document.createElement('p');
+    text.textContent = detail;
+    box.append(heading, text);
+    stepContent.replaceChildren(box);
+  }
+
+  async function loadStep() {
+    if (!window.marked || !stepContent) return;
+    let response;
+    try {
+      response = await fetch(STEP_URL, { cache: 'no-store' });
+    } catch (error) {
+      showStepError('The note could not be loaded', 'The design-site server is not answering. Restart it and reload this page.');
+      return;
+    }
+    if (!response.ok) {
+      showStepError('The note could not be loaded', `The server answered ${response.status} ${response.statusText} for the step-run note.`);
+      return;
+    }
+    try {
+      renderStep(await response.text(), response.headers.get('Last-Modified'));
+    } catch (error) {
+      console.error('Rendering the step-run note failed:', error);
+      showStepError('The note could not be rendered', error && error.message ? error.message : String(error));
+    }
   }
 
   async function load() {
@@ -664,7 +797,10 @@
       return;
     }
     showSourceTime(response.headers.get('Last-Modified'));
+    syncChrome();
   }
 
-  load();
+  window.DesignStepRun = { onView: onStepView };
+
+  load().then(loadStep);
 })();

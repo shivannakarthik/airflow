@@ -207,7 +207,7 @@ dag = build_dag(__file__)
 
   const root = document.documentElement;
   const body = document.body;
-  const VIEWS = ['document', 'journey', 'prototype'];
+  const VIEWS = ['document', 'journey', 'prototype', 'step-run'];
   const journeyRoot = document.getElementById('journey');
   const prototypeRoot = document.getElementById('prototype');
   const stageList = document.getElementById('journey-stage-list');
@@ -249,9 +249,9 @@ dag = build_dag(__file__)
 
   function readStoredView() {
     const fromHash = viewFromHash(location.hash);
-    if (fromHash === 'journey' || fromHash === 'prototype') return fromHash;
+    if (fromHash === 'journey' || fromHash === 'prototype' || fromHash === 'step-run') return fromHash;
     // Any other hash (including section anchors) keeps Document visible.
-    if (location.hash && fromHash !== 'journey' && fromHash !== 'prototype') return 'document';
+    if (location.hash && fromHash !== 'journey' && fromHash !== 'prototype' && fromHash !== 'step-run') return 'document';
     try {
       const stored = localStorage.getItem(VIEW_KEY);
       if (VIEWS.includes(stored)) return stored;
@@ -277,18 +277,27 @@ dag = build_dag(__file__)
       tab.setAttribute('aria-pressed', active ? 'true' : 'false');
       tab.classList.toggle('is-active', active);
     });
+    const docLayout = document.getElementById('top');
+    const stepLayout = document.getElementById('step-run-layout');
+    if (docLayout) docLayout.hidden = next !== 'document';
+    if (stepLayout) stepLayout.hidden = next !== 'step-run';
     if (journeyRoot) journeyRoot.hidden = next !== 'journey';
     if (prototypeRoot) prototypeRoot.hidden = next !== 'prototype';
-    if ((next === 'journey' || next === 'prototype') && floatButton) floatButton.hidden = true;
+    if ((next === 'journey' || next === 'prototype' || next === 'step-run') && floatButton) floatButton.hidden = true;
     storeView(next);
     if (!options || options.updateHash !== false) {
       const current = viewFromHash(location.hash);
       // Never replace a document section anchor (e.g. #9-5-...) with #document.
+      // A step-run section anchor (#step-run-...) stays put so the note can scroll to it.
       if (next === 'journey') {
         if (location.hash !== '#journey') history.replaceState(null, '', '#journey');
       } else if (next === 'prototype') {
         if (location.hash !== '#prototype') history.replaceState(null, '', '#prototype');
-      } else if (current === 'journey' || current === 'prototype' || current === 'document') {
+      } else if (next === 'step-run') {
+        if (location.hash !== '#step-run' && !location.hash.startsWith('#step-run-')) {
+          history.replaceState(null, '', '#step-run');
+        }
+      } else if (current === 'journey' || current === 'prototype' || current === 'step-run' || current === 'document') {
         if (location.hash !== '#document' && location.hash !== '' && location.hash !== '#top') {
           history.replaceState(null, '', '#document');
         }
@@ -297,6 +306,9 @@ dag = build_dag(__file__)
     if (next === 'journey') renderStage();
     if (next === 'prototype' && window.DesignPrototype && typeof window.DesignPrototype.onShow === 'function') {
       window.DesignPrototype.onShow();
+    }
+    if (window.DesignStepRun && typeof window.DesignStepRun.onView === 'function') {
+      window.DesignStepRun.onView(next);
     }
   }
 
@@ -461,6 +473,7 @@ dag = build_dag(__file__)
     const value = (hash || '').replace(/^#/, '').toLowerCase();
     if (value === 'journey' || value.startsWith('journey')) return 'journey';
     if (value === 'prototype' || value.startsWith('prototype')) return 'prototype';
+    if (value === 'step-run' || value.startsWith('step-run-')) return 'step-run';
     if (value === 'document' || value === 'doc' || value === 'top' || value === '') return 'document';
     return null;
   }
@@ -487,7 +500,7 @@ dag = build_dag(__file__)
   const initialView = readStoredView();
   const hashView = viewFromHash(location.hash);
   setView(initialView, {
-    updateHash: hashView === 'journey' || hashView === 'prototype',
+    updateHash: hashView === 'journey' || hashView === 'prototype' || hashView === 'step-run',
   });
   go(step);
 

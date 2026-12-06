@@ -42,7 +42,17 @@ body[data-view="prototype"] #toc-toggle,
 body[data-view="journey"] #doc-meta,
 body[data-view="prototype"] #doc-meta,
 body[data-view="journey"] #fb-float,
-body[data-view="prototype"] #fb-float {
+body[data-view="prototype"] #fb-float,
+body[data-view="step-run"] #fb-float {
+  display: none !important;
+}
+
+/* The step-run note uses the same reading layout as Document, in its own pane. */
+body[data-view="step-run"] #top {
+  display: none !important;
+}
+
+body:not([data-view="step-run"]) #step-run-layout {
   display: none !important;
 }
 

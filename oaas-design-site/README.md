@@ -1,11 +1,13 @@
 # Design site
 
-A reading page for one Markdown design document, with comments. It is meant to be published as a
-private (or team) app; it refuses to serve anything to a caller the host has not identified.
+A reading page for a Markdown design document, with comments, plus a separate note on its own tab.
+It is meant to be published as a private (or team) app; it refuses to serve anything to a caller
+the host has not identified.
 
-The document and the comments live in the app's Postgres database. Neither is ever part of this
-repository: the document is uploaded after the app is published, and replaced the same way after
-each revision.
+The document, the step-run note, and the comments live in the app's Postgres database. None of
+them is ever part of this repository: each is uploaded after the app is published, and replaced
+the same way after a revision. Comments belong to the main document. Uploading the step-run note
+(`PUT /api/step-run`) does not replace that document and does not change comments.
 
 ## What is here
 
@@ -14,6 +16,8 @@ each revision.
 | `public/` | The reading page: plain HTML, CSS and JavaScript. Renders the Markdown in the browser (marked, mermaid, highlight.js), builds the table of contents, and holds the commenting UI. |
 | `app/doc.md/route.js` | `GET /doc.md`: the document, or a placeholder until one is uploaded. |
 | `app/api/document/route.js` | `GET` when the document was saved and uploaded. `PUT` replaces it. |
+| `app/step-run.md/route.js` | `GET /step-run.md`: the "How a step runs" note, or a placeholder. |
+| `app/api/step-run/route.js` | `GET` metadata for that note. `PUT` replaces it and nothing else. |
 | `app/api/feedback/route.js` | `GET` all comments. `POST` adds one. |
 | `app/api/feedback/[id]/route.js` | `PATCH` changes a comment's text, status or response. `DELETE` removes it. |
 | `server/` | Database access, validation, and the rules for who may do what. |
@@ -44,6 +48,12 @@ APP=https://<your-app-address>
 jq -n --rawfile markdown design.md --arg saved_at "$(date -u -r design.md +%Y-%m-%dT%H:%M:%SZ)" \
   '{markdown: $markdown, saved_at: $saved_at}' |
   curl -sS -X PUT "$APP/api/document" -H "x-cursor-app-token: $CURSOR_API_KEY" \
+    -H 'Content-Type: application/json' --data-binary @-
+
+# Replace the step-run note only (does not replace the document above)
+jq -n --rawfile markdown step-run.md --arg saved_at "$(date -u -r step-run.md +%Y-%m-%dT%H:%M:%SZ)" \
+  '{markdown: $markdown, saved_at: $saved_at}' |
+  curl -sS -X PUT "$APP/api/step-run" -H "x-cursor-app-token: $CURSOR_API_KEY" \
     -H 'Content-Type: application/json' --data-binary @-
 
 # Read the comments

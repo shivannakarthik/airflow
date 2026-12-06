@@ -32,6 +32,7 @@
       <button type="button" class="view-tab is-active" data-view-tab="document" aria-pressed="true">Document</button>
       <button type="button" class="view-tab" data-view-tab="journey" aria-pressed="false">Journey</button>
       <button type="button" class="view-tab" data-view-tab="prototype" aria-pressed="false">Prototype</button>
+      <button type="button" class="view-tab" data-view-tab="step-run" aria-pressed="false">How a step runs</button>
     </nav>
     <span class="doc-meta" id="doc-meta"></span>
     <button id="fb-toggle" class="icon-button fb-toggle" type="button" aria-controls="fb-panel" aria-expanded="false" title="Show or hide your feedback">
@@ -56,6 +57,20 @@
     <div class="toc-backdrop" id="toc-backdrop"></div>
     <main id="content" class="prose">
       <p class="status">Loading the document…</p>
+    </main>
+  </div>
+
+  <div class="layout" id="step-run-layout" hidden>
+    <nav class="toc" id="step-toc" aria-label="Table of contents">
+      <div class="toc-head">
+        <span>Contents</span>
+        <button id="step-toc-expand" type="button" aria-pressed="false">Expand all</button>
+      </div>
+      <ol id="step-toc-list"></ol>
+    </nav>
+    <div class="toc-backdrop" id="step-toc-backdrop"></div>
+    <main id="step-content" class="prose">
+      <p class="status">Loading the note…</p>
     </main>
   </div>
 

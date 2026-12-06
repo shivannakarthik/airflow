@@ -11,7 +11,7 @@
     "dev": "node scripts/copy-vendor.mjs && next dev",
     "build": "node scripts/copy-vendor.mjs && next build && node scripts/migrate.mjs",
     "start": "next start",
-    "test": "node --test tests/rules.test.js"
+    "test": "node --test tests/rules.test.js tests/step-run.test.js"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.1",

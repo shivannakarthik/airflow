@@ -1,15 +1,46 @@
-// Server-only. The one document the page shows. It lives in the database, never in this repository.
+// Server-only. Documents the page shows. They live in the database, never in this repository.
+// "main" is the architecture document comments are attached to. "step-run" is a separate note.
 import { sql } from "./db.js";
-import { formatTime } from "./feedback.js";
+import { formatTime, parseTime } from "./feedback.js";
+import { HttpError } from "./http.js";
 
 export const DOCUMENT_ID = "main";
+export const STEP_RUN_ID = "step-run";
 export const MAX_DOCUMENT_BYTES = 4 * 1024 * 1024;
 // JSON escaping makes the request body somewhat larger than the Markdown inside it.
 export const MAX_UPLOAD_BODY_BYTES = MAX_DOCUMENT_BYTES + 256 * 1024;
 
-export async function findDocument() {
-  const rows = await sql("select markdown, saved_at, uploaded_at, uploaded_by from documents where id = $1", [DOCUMENT_ID]);
+const KNOWN_IDS = new Set([DOCUMENT_ID, STEP_RUN_ID]);
+
+export async function findDocument(id = DOCUMENT_ID) {
+  if (!KNOWN_IDS.has(id)) return null;
+  const rows = await sql("select markdown, saved_at, uploaded_at, uploaded_by from documents where id = $1", [id]);
   return rows[0] ?? null;
+}
+
+/** Replace one document row. Comments are a different table and are not touched. */
+export async function replaceDocument(id, fields, uploadedBy) {
+  if (!KNOWN_IDS.has(id)) throw new HttpError(404, "No document with that id.");
+  const { markdown } = fields;
+  if (typeof markdown !== "string" || markdown.trim() === "") {
+    throw new HttpError(400, '"markdown" must hold the document text.');
+  }
+  if (Buffer.byteLength(markdown, "utf8") > MAX_DOCUMENT_BYTES) {
+    throw new HttpError(413, `The document is limited to ${MAX_DOCUMENT_BYTES} bytes.`);
+  }
+  const savedAt = parseTime(fields.saved_at) ?? new Date();
+  const [row] = await sql(
+    `insert into documents (id, markdown, saved_at, uploaded_at, uploaded_by)
+     values ($1, $2, $3, now(), $4)
+     on conflict (id) do update
+       set markdown = excluded.markdown,
+           saved_at = excluded.saved_at,
+           uploaded_at = excluded.uploaded_at,
+           uploaded_by = excluded.uploaded_by
+     returning markdown, saved_at, uploaded_at, uploaded_by`,
+    [id, markdown, savedAt, uploadedBy],
+  );
+  return describeDocument(row);
 }
 
 export function describeDocument(row) {
@@ -53,4 +84,9 @@ flowchart LR
 \`\`\`yaml
 status: waiting-for-a-document
 \`\`\`
+`;
+
+export const STEP_RUN_PLACEHOLDER = `# How a step runs
+
+This note has not been uploaded yet.
 `;
