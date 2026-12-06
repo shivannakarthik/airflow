@@ -40,7 +40,7 @@ We do not use Airflow operators as they are. `DataprocCreateClusterOperator`, `D
 
 "Tokens and keys stay in the platform cluster" means the short-lived token Airflow issues for one task instance, and the keys that sign those tokens, are never placed in the team namespace. Someone who can read pods there cannot use them against the cell database or the Execution API.
 
-A connection name such as `gcp-dataproc` is not an Airflow Connection and it holds no password in the cell. The team records: when a step says this name, use this Workload Identity or Secret in our namespace. The step program resolves it only while it runs there.
+A connection name such as `gcp-dataproc` is not an Airflow Connection and it holds no password in the cell. The team records: when a step says this name, use this Workload Identity or Secret in our namespace. The step program resolves it only while it runs there. Section 4.2.1 says where the name, the pointer, and the secret each live.
 
 ## 3. Why we are doing it this way
 
@@ -54,7 +54,7 @@ Where an option is set aside later in this note, the reason is that boundary: te
 
 ## 4. How we intend to do it
 
-Read this section in order. A team is onboarded once. They publish a workflow. The cell stores a stub and a JSON plan. At midnight the cell couriers each step. The step program runs in the team namespace. Section 4.6 is the open choice of how that program gets started.
+Read this section in order. A team is onboarded once. They publish a workflow. The cell stores a stub and a JSON plan. Section 4.2.1 says what a connection name in that plan points at. At midnight the cell couriers each step. The step program runs in the team namespace. Section 4.6 is the open choice of how that program gets started.
 
 ### 4.1 Onboarding, once per team
 
@@ -159,6 +159,20 @@ dag = build_dag(__file__)
 ```
 
 `wait_for_sales_load` is a normal task in this cell's plan. `cell_id: cell-b` is the other installation. This cell never opens cell B's database.
+
+### 4.2.1 Connections
+
+A connection is a name the team creates in the product. The credential stays in the team namespace.
+
+The control plane keeps one record per name: the name, a type, an address, and a pointer to a Workload Identity or to a Kubernetes Secret name. That record holds no secret value. The team creates the Workload Identity binding, or the Secret, in their namespace, with their own tools.
+
+The workflow YAML and the JSON plan carry the name only. `submit_spark` says `connection: gcp-dataproc`. The SQL step says `sales-warehouse`.
+
+The cell's Airflow database stores no team connection. On a shared cell, a connection stored there could be read by any task in that cell. Connections Airflow itself keeps are platform-only, such as the runner gateway.
+
+At run, the courier ticket carries the step parameters, the connection name, and the pointer. It does not carry the key or the password. The step pod runs as that service account, or the runner reads only that named Secret when the name is on the team's namespace allow-list. Dataproc uses the pod's cloud credentials. SQL reads the host and the database from the record and the password from the Secret, inside the namespace. The program does not call Airflow's connection API, and it cannot see another team's secrets.
+
+Publish checks that a workflow names only connections that belong to its own team.
 
 ### 4.3 How to read the edges
 

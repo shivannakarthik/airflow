@@ -55,6 +55,10 @@ test("the shipped step-run note includes the stub, the plan, and cross-cell wait
   assert.match(md, /Option A\. The platform creates the step pod\./);
   assert.match(md, /Option B\. A runner in the namespace pulls\./);
   assert.match(md, /What removes the disadvantage/);
+  assert.match(md, /### 4\.2\.1 Connections/);
+  assert.match(md, /### 4\.6 Who starts the pod/);
+  assert.match(md, /The cell's Airflow database stores no team connection\./);
+  assert.match(md, /names only connections that belong to its own team/);
 });
 
 test("the step-run routes only name that document", () => {
