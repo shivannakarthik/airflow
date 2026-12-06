@@ -16,7 +16,8 @@ the same way after a revision. Comments belong to the main document. Uploading t
 | `public/` | The reading page: plain HTML, CSS and JavaScript. Renders the Markdown in the browser (marked, mermaid, highlight.js), builds the table of contents, and holds the commenting UI. |
 | `app/doc.md/route.js` | `GET /doc.md`: the document, or a placeholder until one is uploaded. |
 | `app/api/document/route.js` | `GET` when the document was saved and uploaded. `PUT` replaces it. |
-| `app/step-run.md/route.js` | `GET /step-run.md`: the "How a step runs" note, or a placeholder. |
+| `content/step-run.md` | The "How a step runs" note shipped with the app. A database row replaces it. |
+| `app/step-run.md/route.js` | `GET /step-run.md`: that note, the database copy when one has been uploaded, or a placeholder. |
 | `app/api/step-run/route.js` | `GET` metadata for that note. `PUT` replaces it and nothing else. |
 | `app/api/feedback/route.js` | `GET` all comments. `POST` adds one. |
 | `app/api/feedback/[id]/route.js` | `PATCH` changes a comment's text, status or response. `DELETE` removes it. |

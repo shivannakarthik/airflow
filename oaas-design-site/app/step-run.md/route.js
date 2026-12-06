@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 
+import { STEP_RUN_MARKDOWN } from "../../content/step-run.bundled.js";
 import { STEP_RUN_ID, STEP_RUN_PLACEHOLDER, findDocument } from "../../server/document.js";
 import { handle, text } from "../../server/http.js";
 
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 const MARKDOWN = { "content-type": "text/markdown; charset=utf-8" };
 
-// Local preview only (no database): read the note from STEP_RUN_FILE. The published app uses the database.
+// Local preview only: STEP_RUN_FILE overrides the copy shipped in this app.
 async function readLocalFile() {
   if (process.env.DATABASE_URL?.trim()) return null;
   const file = process.env.STEP_RUN_FILE?.trim();
@@ -19,7 +20,7 @@ async function readLocalFile() {
   }
 }
 
-/** The step-run note as Markdown. Until one is uploaded, a short placeholder. */
+/** The step-run note. A database row replaces the copy shipped with the app. */
 export async function GET(request) {
   return handle(request, {}, async () => {
     const document = await findDocument(STEP_RUN_ID);
@@ -28,6 +29,7 @@ export async function GET(request) {
     }
     const local = await readLocalFile();
     if (local) return text(200, local, MARKDOWN);
+    if (STEP_RUN_MARKDOWN.trim()) return text(200, STEP_RUN_MARKDOWN, MARKDOWN);
     return text(200, STEP_RUN_PLACEHOLDER, MARKDOWN);
   });
 }

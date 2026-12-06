@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { STEP_RUN_MARKDOWN } from "../content/step-run.bundled.js";
 import { sql } from "../server/db.js";
 import { DOCUMENT_ID, STEP_RUN_ID, findDocument, replaceDocument } from "../server/document.js";
 
@@ -39,6 +40,13 @@ test("uploading the step-run note leaves the architecture document and comments 
   assert.equal(step.markdown, note);
   assert.equal(total, 1);
   assert.equal(comment, "do not drop");
+});
+
+test("the shipped step-run note says operators are rewritten as step programs", () => {
+  const md = readFileSync(new URL("../content/step-run.md", import.meta.url), "utf8");
+  assert.equal(STEP_RUN_MARKDOWN, md);
+  assert.match(md, /We do not use Airflow operators as they are\./);
+  assert.match(md, /rewrites that `execute\(\)` behavior as a step program and ships it in the team's namespace/);
 });
 
 test("the step-run routes only name that document", () => {
