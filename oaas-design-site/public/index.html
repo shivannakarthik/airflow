@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="feedback.css">
   <link rel="stylesheet" href="journey.css">
+  <link rel="stylesheet" href="prototype.css">
 </head>
 <body data-view="document">
   <header class="topbar">
@@ -30,6 +31,7 @@
     <nav class="view-tabs" aria-label="Primary views">
       <button type="button" class="view-tab is-active" data-view-tab="document" aria-pressed="true">Document</button>
       <button type="button" class="view-tab" data-view-tab="journey" aria-pressed="false">Journey</button>
+      <button type="button" class="view-tab" data-view-tab="prototype" aria-pressed="false">Prototype</button>
     </nav>
     <span class="doc-meta" id="doc-meta"></span>
     <button id="fb-toggle" class="icon-button fb-toggle" type="button" aria-controls="fb-panel" aria-expanded="false" title="Show or hide your feedback">
@@ -89,6 +91,10 @@
     <p class="journey-footnote">Based on OaaS architecture sections 6–9.5, 8 and 20 (onboarding, pull runner; push variant at stage 7).</p>
   </section>
 
+  <section id="prototype" class="prototype" aria-label="OaaS product UI prototype" hidden>
+    <div id="prototype-root"></div>
+  </section>
+
   <div class="diagram-viewer" id="diagram-viewer" role="dialog" aria-modal="true" aria-label="Enlarged diagram" hidden>
     <button id="diagram-viewer-close" class="diagram-viewer-close" type="button">Close</button>
     <div class="diagram-viewer-stage" id="diagram-viewer-stage"></div>
@@ -132,6 +138,7 @@
   <script src="vendor/highlightjs/highlight.min.js" defer></script>
   <script src="feedback.js" defer></script>
   <script src="journey.js" defer></script>
+  <script src="prototype.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>

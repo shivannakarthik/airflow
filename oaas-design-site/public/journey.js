@@ -207,7 +207,9 @@ dag = build_dag(__file__)
 
   const root = document.documentElement;
   const body = document.body;
+  const VIEWS = ['document', 'journey', 'prototype'];
   const journeyRoot = document.getElementById('journey');
+  const prototypeRoot = document.getElementById('prototype');
   const stageList = document.getElementById('journey-stage-list');
   const stagePanel = document.getElementById('journey-stage-panel');
   const pathPanel = document.getElementById('journey-path-text');
@@ -247,12 +249,12 @@ dag = build_dag(__file__)
 
   function readStoredView() {
     const fromHash = viewFromHash(location.hash);
-    if (fromHash === 'journey') return 'journey';
+    if (fromHash === 'journey' || fromHash === 'prototype') return fromHash;
     // Any other hash (including section anchors) keeps Document visible.
-    if (location.hash && fromHash !== 'journey') return 'document';
+    if (location.hash && fromHash !== 'journey' && fromHash !== 'prototype') return 'document';
     try {
       const stored = localStorage.getItem(VIEW_KEY);
-      if (stored === 'journey' || stored === 'document') return stored;
+      if (VIEWS.includes(stored)) return stored;
     } catch (error) {
       // ignore
     }
@@ -268,7 +270,7 @@ dag = build_dag(__file__)
   }
 
   function setView(view, options) {
-    const next = view === 'journey' ? 'journey' : 'document';
+    const next = VIEWS.includes(view) ? view : 'document';
     body.dataset.view = next;
     viewTabs.forEach((tab) => {
       const active = tab.getAttribute('data-view-tab') === next;
@@ -276,20 +278,26 @@ dag = build_dag(__file__)
       tab.classList.toggle('is-active', active);
     });
     if (journeyRoot) journeyRoot.hidden = next !== 'journey';
-    if (next === 'journey' && floatButton) floatButton.hidden = true;
+    if (prototypeRoot) prototypeRoot.hidden = next !== 'prototype';
+    if ((next === 'journey' || next === 'prototype') && floatButton) floatButton.hidden = true;
     storeView(next);
     if (!options || options.updateHash !== false) {
       const current = viewFromHash(location.hash);
       // Never replace a document section anchor (e.g. #9-5-...) with #document.
       if (next === 'journey') {
         if (location.hash !== '#journey') history.replaceState(null, '', '#journey');
-      } else if (current === 'journey' || current === 'document') {
+      } else if (next === 'prototype') {
+        if (location.hash !== '#prototype') history.replaceState(null, '', '#prototype');
+      } else if (current === 'journey' || current === 'prototype' || current === 'document') {
         if (location.hash !== '#document' && location.hash !== '' && location.hash !== '#top') {
           history.replaceState(null, '', '#document');
         }
       }
     }
     if (next === 'journey') renderStage();
+    if (next === 'prototype' && window.DesignPrototype && typeof window.DesignPrototype.onShow === 'function') {
+      window.DesignPrototype.onShow();
+    }
   }
 
   function go(id) {
@@ -452,6 +460,7 @@ dag = build_dag(__file__)
   function viewFromHash(hash) {
     const value = (hash || '').replace(/^#/, '').toLowerCase();
     if (value === 'journey' || value.startsWith('journey')) return 'journey';
+    if (value === 'prototype' || value.startsWith('prototype')) return 'prototype';
     if (value === 'document' || value === 'doc' || value === 'top' || value === '') return 'document';
     return null;
   }
@@ -474,8 +483,12 @@ dag = build_dag(__file__)
   step = readStoredStep();
   renderStageList();
   bindNav();
-  // Honour #journey on first paint; otherwise keep Document (and any section anchor).
-  setView(readStoredView(), { updateHash: viewFromHash(location.hash) === 'journey' });
+  // Honour #journey / #prototype on first paint; otherwise keep Document (and any section anchor).
+  const initialView = readStoredView();
+  const hashView = viewFromHash(location.hash);
+  setView(initialView, {
+    updateHash: hashView === 'journey' || hashView === 'prototype',
+  });
   go(step);
 
   // Expose for smoke tests / console checks without leaking architecture secrets.
@@ -485,4 +498,5 @@ dag = build_dag(__file__)
     setView,
     go,
   };
+  window.DesignViews = { setView, views: VIEWS.slice() };
 })();

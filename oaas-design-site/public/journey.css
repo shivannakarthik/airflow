@@ -36,13 +36,21 @@
 }
 
 body[data-view="journey"] .layout,
+body[data-view="prototype"] .layout,
 body[data-view="journey"] #toc-toggle,
+body[data-view="prototype"] #toc-toggle,
 body[data-view="journey"] #doc-meta,
-body[data-view="journey"] #fb-float {
+body[data-view="prototype"] #doc-meta,
+body[data-view="journey"] #fb-float,
+body[data-view="prototype"] #fb-float {
   display: none !important;
 }
 
-body[data-view="document"] #journey {
+body:not([data-view="journey"]) #journey {
+  display: none !important;
+}
+
+body:not([data-view="prototype"]) #prototype {
   display: none !important;
 }
 
