@@ -42,11 +42,14 @@ test("uploading the step-run note leaves the architecture document and comments 
   assert.equal(comment, "do not drop");
 });
 
-test("the shipped step-run note says operators are rewritten as step programs", () => {
+test("the shipped step-run note includes the stub, the plan, and cross-cell waits", () => {
   const md = readFileSync(new URL("../content/step-run.md", import.meta.url), "utf8");
   assert.equal(STEP_RUN_MARKDOWN, md);
   assert.match(md, /We do not use Airflow operators as they are\./);
-  assert.match(md, /rewrites that `execute\(\)` behavior as a step program and ships it in the team's namespace/);
+  assert.match(md, /dag = build_dag\(__file__\)/);
+  assert.match(md, /"upstream": \["create_cluster", "prepare_config"\]/);
+  assert.match(md, /Parallel, then join\./);
+  assert.match(md, /workflow: retail-analytics\/nightly-sales-report/);
 });
 
 test("the step-run routes only name that document", () => {

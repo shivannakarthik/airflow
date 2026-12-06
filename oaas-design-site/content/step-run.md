@@ -36,7 +36,7 @@ A workflow is still a Dag. A step is still a task. One step attempt is still one
 
 We do not use Airflow operators as they are. `DataprocCreateClusterOperator`, `DataprocSubmitJobOperator`, and the rest do not run on the cell worker. For each operator the catalog needs, the platform team rewrites that `execute()` behavior as a step program and ships it in the team's namespace, where the step pod runs it. The team never installs the provider and never names the operator. They name a step type such as `dataproc_create`. The program that talks to Dataproc is platform code, available in their namespace, not an Airflow operator loaded in the cell.
 
-The team submits a short YAML spec. The platform generates a constant Python stub and a JSON plan. Teams do not edit that Python. Every generated task uses the courier. The JSON names the step program.
+The team submits a short YAML spec. The platform generates two files, shown in section 4.1. Teams do not edit them. Every generated task uses the same courier. The JSON names the step program and the edges between steps.
 
 ```yaml
 steps:
@@ -73,7 +73,81 @@ Review also fixed the surrounding words. Decisions in a paper for others should 
 
 ## 4. How we intend to do it
 
-### 4.1 One midnight run
+### 4.1 What the cell actually loads
+
+Publish writes two files into the platform's Dag bundle. The cell never reads the team's YAML.
+
+The stub is the same bytes for every workflow. It is the only Python Airflow imports. It does not mention Dataproc, SQL, or the team's steps.
+
+```python
+# teams/data-platform/nightly-dataproc-spark/dag.py
+from oaas_engine import build_dag
+
+dag = build_dag(__file__)
+```
+
+`build_dag` reads the JSON file next to the stub and builds one task per entry. Each task is the courier operator. The JSON is data: step type, connection name, and which steps must finish first. A new publish changes the JSON. The stub file does not change, so the platform forces one re-parse at publish time. After that, midnight uses the serialized Dag already in the cell database.
+
+```json
+{
+  "dag_id": "data-platform__nightly-dataproc-spark",
+  "schedule": { "cron": "0 0 * * *", "timezone": "Asia/Kolkata" },
+  "tasks": [
+    {
+      "task_id": "create_cluster",
+      "step_type": "dataproc_create",
+      "connection": "gcp-dataproc"
+    },
+    {
+      "task_id": "prepare_config",
+      "step_type": "sql",
+      "connection": "sales-warehouse"
+    },
+    {
+      "task_id": "submit_spark",
+      "step_type": "spark",
+      "connection": "gcp-dataproc",
+      "upstream": ["create_cluster", "prepare_config"]
+    },
+    {
+      "task_id": "delete_cluster",
+      "step_type": "dataproc_delete",
+      "connection": "gcp-dataproc",
+      "upstream": ["submit_spark"]
+    }
+  ]
+}
+```
+
+`upstream` is the whole dependency graph inside this workflow. Airflow does not need a different operator for a chain or a fan-out. It schedules a task when every id in `upstream` has succeeded.
+
+### 4.2 Serial steps, parallel steps, and a workflow in another cell
+
+**Serial.** `delete_cluster` lists only `submit_spark`. It stays queued until that one task succeeds, then the courier runs and a step pod deletes the cluster. `submit_spark` then `delete_cluster` is a chain. Same as `task_b >> task_c` in a Dag today.
+
+**Parallel, then join.** `create_cluster` and `prepare_config` have no `upstream`, so both become ready at midnight. Two couriers run. Two step programs run in the team namespace, possibly at the same time, from different pack images (`steps-dataproc` and `steps-warehouse`). `submit_spark` lists both ids, so it waits until both have succeeded. That is a fan-out and a join. Adding another branch is another task with the same upstream list, not a new Airflow feature.
+
+**Another workflow, including one in a different cell.** Airflow can wait for another Dag only when both Dags are in the same installation. Cells do not share a database, so a wait that crosses a project or a team does not use `TriggerDagRunOperator` or an external task sensor.
+
+The team writes the wait in the spec. The generator puts a `wait` task in this cell's JSON. That task is still the courier: it asks the control plane one question and defers. It does not call the other cell.
+
+```yaml
+- id: wait_for_sales_load
+  type: wait
+  for:
+    workflow: retail-analytics/nightly-sales-report
+    run: same-date
+    state: succeeded
+  timeout: 6h
+```
+
+Retail Analytics may be on another cell. When their run finishes, that cell reports the outcome to the control plane, which already keeps every team's run history. The waiting step is answered from that history. The downstream team sees status and who to contact. They do not see the other team's logs or credentials. If the upstream run failed, the wait stays open until its timeout. If the control plane is briefly down, the event waits and the downstream step starts late. Work that is only on a schedule does not stop.
+
+Inside one project, steps stay in one cell, so the `upstream` list above is enough. Across projects, the control plane is the link, which is why moving a team to another cell does not break who waits on whom.
+
+A workflow can also start because another one succeeded, with no step sitting in between. The control plane sees the upstream success and starts this workflow on its own cell. The new run id is derived from the run that caused it, so a repeated event does not start a second run.
+
+### 4.3 One midnight run
 
 The workflow is already published. The cell holds the serialized Dag. The team namespace can run a step pod.
 
@@ -87,7 +161,7 @@ While Spark runs for an hour, no cell worker is held for that hour. The cell onl
 
 The step pod is not an Airflow worker and it does not execute the task instance. The task instance is the courier in the cell. The pod is the Dataproc call.
 
-### 4.2 Who writes the program, and where it is deployed
+### 4.4 Who writes the program, and where it is deployed
 
 | Kind | Who writes it | Where it is deployed |
 |---|---|---|
@@ -103,7 +177,7 @@ Packaging:
 - `dataproc_create` runs from `steps-dataproc` and exits when it reports. A Dataproc fix rolls that image, not the cell and not the SQL pack.
 - Programs that return immediately could later run inside a small process. Dataproc and Spark should not, because they wait.
 
-### 4.3 Who starts the pod
+### 4.5 Who starts the pod
 
 This is open. Review preference is that the platform creates the pod.
 
@@ -116,7 +190,7 @@ Both use the same ticket and the same pack images. Pull is not dropped. It is th
 
 The platform can automate install of the launcher and image pull. The team owns namespace quota. If that namespace can also run unrelated apps, steps can be starved. If WCNP cannot reserve it for this platform, the shared-responsibility statement has to say that a busy namespace delays steps, and that delay is capacity, not a scheduler failure.
 
-### 4.4 Onboarding, then the first workflow
+### 4.6 Onboarding, then the first workflow
 
 Once per team, before anyone publishes.
 
@@ -126,9 +200,7 @@ Once per team, before anyone publishes.
 
 **Team.** Confirms the namespace and identities. Creates connection names in the product. Writes or reviews YAML. A person approves the publish. A model, a linter, or tests may draft or check the spec; none of them publish alone. The team watches runs and logs in the product UI and owns the pods' capacity and cost.
 
-**First publish.** The control plane checks the spec and the connection names, stores the YAML, writes the stub and JSON into the cell bundle, and forces one re-parse so the Dag is schedulable. That wait is publish time. Midnight does not parse the file again. The next midnight follows section 4.1.
-
-A Dag in one cell that must wait for a Dag in another cell is a control-plane feature. The cells do not share a database, so this runner design does not create that dependency by itself.
+**First publish.** The control plane checks the spec and the connection names, stores the YAML, writes the stub and JSON into the cell bundle, and forces one re-parse so the Dag is schedulable. That wait is publish time. Midnight does not parse the file again. The next midnight follows section 4.3. A wait on a workflow in another cell follows section 4.2.
 
 ## 5. What an Airflow audience should take away
 
