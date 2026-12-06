@@ -1,16 +1,18 @@
 // Server-only. Documents the page shows. They live in the database, never in this repository.
-// "main" is the architecture document comments are attached to. "step-run" is a separate note.
+// "main" is the architecture document comments are attached to.
+// "step-run" and "journey" are separate notes. Comments are not attached to them.
 import { sql } from "./db.js";
 import { formatTime, parseTime } from "./feedback.js";
 import { HttpError } from "./http.js";
 
 export const DOCUMENT_ID = "main";
 export const STEP_RUN_ID = "step-run";
+export const JOURNEY_ID = "journey";
 export const MAX_DOCUMENT_BYTES = 4 * 1024 * 1024;
 // JSON escaping makes the request body somewhat larger than the Markdown inside it.
 export const MAX_UPLOAD_BODY_BYTES = MAX_DOCUMENT_BYTES + 256 * 1024;
 
-const KNOWN_IDS = new Set([DOCUMENT_ID, STEP_RUN_ID]);
+const KNOWN_IDS = new Set([DOCUMENT_ID, STEP_RUN_ID, JOURNEY_ID]);
 
 export async function findDocument(id = DOCUMENT_ID) {
   if (!KNOWN_IDS.has(id)) return null;
@@ -87,6 +89,11 @@ status: waiting-for-a-document
 `;
 
 export const STEP_RUN_PLACEHOLDER = `# How a step runs
+
+This note has not been uploaded yet.
+`;
+
+export const JOURNEY_PLACEHOLDER = `# End-to-end: schedule a workflow
 
 This note has not been uploaded yet.
 `;

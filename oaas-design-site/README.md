@@ -4,10 +4,11 @@ A reading page for a Markdown design document, with comments, plus a separate no
 It is meant to be published as a private (or team) app; it refuses to serve anything to a caller
 the host has not identified.
 
-The document, the step-run note, and the comments live in the app's Postgres database. None of
-them is ever part of this repository: each is uploaded after the app is published, and replaced
-the same way after a revision. Comments belong to the main document. Uploading the step-run note
-(`PUT /api/step-run`) does not replace that document and does not change comments.
+The document, the step-run note, the Journey markdown, and the comments live in the app's
+Postgres database. The step-run note and the Journey markdown also ship in `content/` so the
+page can serve them before a database row exists. Comments belong to the main document.
+Uploading the step-run note (`PUT /api/step-run`) or the Journey markdown (`PUT /api/journey`)
+does not replace that document and does not change comments.
 
 ## What is here
 
@@ -19,6 +20,9 @@ the same way after a revision. Comments belong to the main document. Uploading t
 | `content/step-run.md` | The "How a step runs" note shipped with the app. A database row replaces it. |
 | `app/step-run.md/route.js` | `GET /step-run.md`: that note, the database copy when one has been uploaded, or a placeholder. |
 | `app/api/step-run/route.js` | `GET` metadata for that note. `PUT` replaces it and nothing else. |
+| `content/journey.md` | The Journey tab as Markdown, shipped with the app. A database row replaces it. |
+| `app/journey.md/route.js` | `GET /journey.md`: that note, the database copy when one has been uploaded, or a placeholder. |
+| `app/api/journey/route.js` | `GET` metadata for that note. `PUT` replaces it and nothing else. |
 | `app/api/feedback/route.js` | `GET` all comments. `POST` adds one. |
 | `app/api/feedback/[id]/route.js` | `PATCH` changes a comment's text, status or response. `DELETE` removes it. |
 | `server/` | Database access, validation, and the rules for who may do what. |
@@ -49,6 +53,12 @@ APP=https://<your-app-address>
 jq -n --rawfile markdown design.md --arg saved_at "$(date -u -r design.md +%Y-%m-%dT%H:%M:%SZ)" \
   '{markdown: $markdown, saved_at: $saved_at}' |
   curl -sS -X PUT "$APP/api/document" -H "x-cursor-app-token: $CURSOR_API_KEY" \
+    -H 'Content-Type: application/json' --data-binary @-
+
+# Replace the Journey markdown only (does not replace the document above)
+jq -n --rawfile markdown journey.md --arg saved_at "$(date -u -r journey.md +%Y-%m-%dT%H:%M:%SZ)" \
+  '{markdown: $markdown, saved_at: $saved_at}' |
+  curl -sS -X PUT "$APP/api/journey" -H "x-cursor-app-token: $CURSOR_API_KEY" \
     -H 'Content-Type: application/json' --data-binary @-
 
 # Replace the step-run note only (does not replace the document above)
