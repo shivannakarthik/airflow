@@ -19,13 +19,18 @@
   </script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="feedback.css">
+  <link rel="stylesheet" href="journey.css">
 </head>
-<body>
+<body data-view="document">
   <header class="topbar">
     <button id="toc-toggle" class="icon-button" type="button" aria-label="Show or hide the table of contents" aria-controls="toc" aria-expanded="false">
       <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     </button>
     <a class="doc-title" id="doc-title" href="#top">Design document</a>
+    <nav class="view-tabs" aria-label="Primary views">
+      <button type="button" class="view-tab is-active" data-view-tab="document" aria-pressed="true">Document</button>
+      <button type="button" class="view-tab" data-view-tab="journey" aria-pressed="false">Journey</button>
+    </nav>
     <span class="doc-meta" id="doc-meta"></span>
     <button id="fb-toggle" class="icon-button fb-toggle" type="button" aria-controls="fb-panel" aria-expanded="false" title="Show or hide your feedback">
       <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M4 3.5h12a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H9.2L5.5 17.4v-2.9H4A1.5 1.5 0 0 1 2.5 13V5A1.5 1.5 0 0 1 4 3.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
@@ -51,6 +56,38 @@
       <p class="status">Loading the document…</p>
     </main>
   </div>
+
+  <section id="journey" class="journey" aria-label="Schedule a workflow journey" hidden>
+    <div class="journey-intro">
+      <h1>End-to-end: schedule a workflow</h1>
+      <p>Example: Retail Analytics publishes nightly-sales-report. Click a stage or use Next / Back. OaaS terms are paired with Airflow terms on every stage.</p>
+    </div>
+    <aside class="journey-grain" aria-label="Grain reminder">
+      <strong>Grain reminder</strong>
+      Workflow = Dag. Step = Task. One OaaS step pod = one TaskInstance attempt (not a whole Dag).
+    </aside>
+    <div class="journey-layout">
+      <aside class="journey-sidebar">
+        <h2>Stages</h2>
+        <div class="journey-stage-list" id="journey-stage-list" role="list"></div>
+      </aside>
+      <div class="journey-main">
+        <article class="journey-card" id="journey-stage-panel" aria-live="polite"></article>
+        <div class="journey-card">
+          <div class="journey-actions" aria-label="Journey controls">
+            <button type="button" class="journey-button" id="journey-back">Back</button>
+            <button type="button" class="journey-button journey-button-primary" id="journey-next">Next</button>
+            <button type="button" class="journey-button" id="journey-restart">Restart</button>
+          </div>
+        </div>
+        <div class="journey-card">
+          <h2>Path through the system (this stage)</h2>
+          <p class="journey-path-text" id="journey-path-text"></p>
+        </div>
+      </div>
+    </div>
+    <p class="journey-footnote">Based on OaaS architecture sections 6–9.5, 8 and 20 (onboarding, pull runner; push variant at stage 7).</p>
+  </section>
 
   <div class="diagram-viewer" id="diagram-viewer" role="dialog" aria-modal="true" aria-label="Enlarged diagram" hidden>
     <button id="diagram-viewer-close" class="diagram-viewer-close" type="button">Close</button>
@@ -94,6 +131,7 @@
   <script src="vendor/marked/marked.umd.js" defer></script>
   <script src="vendor/highlightjs/highlight.min.js" defer></script>
   <script src="feedback.js" defer></script>
+  <script src="journey.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>
