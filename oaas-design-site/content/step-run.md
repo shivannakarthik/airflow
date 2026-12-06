@@ -40,7 +40,7 @@ We do not use Airflow operators as they are. `DataprocCreateClusterOperator`, `D
 
 "Tokens and keys stay in the platform cluster" means the short-lived token Airflow issues for one task instance, and the keys that sign those tokens, are never placed in the team namespace. Someone who can read pods there cannot use them against the cell database or the Execution API.
 
-A connection name such as `gcp-dataproc` is not an Airflow Connection and it holds no password in the cell. The team records: when a step says this name, use this Workload Identity or Secret in our namespace. The step program resolves it only while it runs there. Section 4.2.1 says where the name, the pointer, and the secret each live.
+A connection name such as `gcp-dataproc` is not an Airflow Connection and it holds no password in the cell. The team records: when a step says this name, use this Workload Identity or Secret in our namespace. The runner builds the form the program already understands, inside the namespace, at the start of the step. Section 4.2.1 says where the name, the pointer, and the secret each live.
 
 ## 3. Why we are doing it this way
 
@@ -234,15 +234,27 @@ At midnight the courier posts this ticket. The connection object is the name and
 }
 ```
 
-The program runs as `dataproc-runner` and calls Dataproc with the pod identity.
+**How the step program uses the connection.** The program's format does not change. The platform builds the format the program already understands, inside the namespace, at the start of the step. The product record stays the name, the type, the address, and the pointer. The cell never stores an Airflow connection row.
 
-A SQL step uses the same split. The record holds the host and the database. The pointer names a Secret. The program reads the password from that Secret, inside the namespace, and only when the name is on the team's namespace allow-list. It does not call Airflow's connection API, and it cannot see another team's secrets.
+Dataproc has no connection URI. The program uses the pod identity, Application Default Credentials. The platform creates or checks `dataproc-runner` and the Workload Identity annotation, and starts the pod as that account. The ticket supplies project `retail-analytics-prod` and region `asia-south1`. Rotating the Google binding does not change the program.
+
+Password connections such as `sales-warehouse` use a variable the catalog SQL program already reads: `AIRFLOW_CONN_SALES_WAREHOUSE`, the shape `SQLExecuteQueryOperator`'s hook already uses. The runner, inside the namespace, reads the host and the database from the product record and the password from the named Secret, when that name is on the team's namespace allow-list. It sets that one environment variable and starts the program. The program does not call the cell, and it does not know the Secret name. It cannot see another team's secrets.
+
+The format change is the platform's job, once per step start, in the namespace. A new connector shape is absorbed in the runner's translator, not in every workflow.
 
 **Who creates the Kubernetes service account.** This choice is open. It is separate from who starts the pod (section 4.6).
 
 The platform creates the account during onboarding, if WCNP grants a narrow create-and-annotate right in each served namespace. That right is smaller than create-pod. The Google identity is outside the namespace. A cloud admin or WCNP must create `dataproc-runner@retail-analytics-prod.iam.gserviceaccount.com` and grant Dataproc on the project. The platform can request that account and record the name. It cannot mint the Google identity from the namespace grant alone.
 
 The team, or the namespace template, creates the account. The platform needs no extra right. The team names the account on the connection. A missing binding shows up as a failed step.
+
+**Who owns the accounts.** The team owns both.
+
+The Kubernetes ServiceAccount `dataproc-runner` lives in namespace `data-platform`, which the team owns. The platform may create that object during onboarding. The team can see it, rotate it, or remove it.
+
+The Google account `dataproc-runner@retail-analytics-prod.iam.gserviceaccount.com` lives in the team's project. The team's cloud admin, or WCNP acting for them, creates it and grants Dataproc. The platform records the name.
+
+The platform owns the step program that runs as that account. It does not own the account.
 
 ### 4.3 How to read the edges
 

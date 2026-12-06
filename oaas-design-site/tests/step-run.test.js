@@ -67,6 +67,10 @@ test("the shipped step-run note includes the stub, the plan, and cross-cell wait
   assert.match(md, /narrow create-and-annotate right/);
   assert.match(md, /The team, or the namespace template, creates the account\./);
   assert.match(md, /It cannot mint the Google identity from the namespace grant alone\./);
+  assert.match(md, /AIRFLOW_CONN_SALES_WAREHOUSE/);
+  assert.match(md, /The cell never stores an Airflow connection row\./);
+  assert.match(md, /The team owns both\./);
+  assert.match(md, /It does not own the account\./);
 });
 
 test("the step-run routes only name that document", () => {
