@@ -91,17 +91,36 @@ dag = build_dag(__file__)
 ```json
 {
   "dag_id": "data-platform__nightly-dataproc-spark",
+  "team": "data-platform",
+  "cell_id": "cell-a",
   "schedule": { "cron": "0 0 * * *", "timezone": "Asia/Kolkata" },
   "tasks": [
     {
+      "task_id": "wait_for_sales_load",
+      "step_type": "wait",
+      "upstream": [],
+      "wait": {
+        "kind": "workflow",
+        "team": "retail-analytics",
+        "workflow": "nightly-sales-report",
+        "dag_id": "retail-analytics__nightly-sales-report",
+        "cell_id": "cell-b",
+        "run": "same-date",
+        "state": "succeeded",
+        "timeout_seconds": 21600
+      }
+    },
+    {
       "task_id": "create_cluster",
       "step_type": "dataproc_create",
-      "connection": "gcp-dataproc"
+      "connection": "gcp-dataproc",
+      "upstream": ["wait_for_sales_load"]
     },
     {
       "task_id": "prepare_config",
       "step_type": "sql",
-      "connection": "sales-warehouse"
+      "connection": "sales-warehouse",
+      "upstream": ["wait_for_sales_load"]
     },
     {
       "task_id": "submit_spark",
@@ -118,6 +137,8 @@ dag = build_dag(__file__)
   ]
 }
 ```
+
+`wait_for_sales_load` is a normal task in this cell's plan. `cell_id: cell-b` is the other installation. This cell never opens cell B's database. The courier for this task asks the control plane whether `retail-analytics__nightly-sales-report` has a successful run for the same date, then defers. `create_cluster` and `prepare_config` both list that wait, so neither starts until the other cell's Dag has succeeded.
 
 `upstream` is the whole dependency graph inside this workflow. Airflow does not need a different operator for a chain or a fan-out. It schedules a task when every id in `upstream` has succeeded.
 

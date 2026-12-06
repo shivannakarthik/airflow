@@ -47,9 +47,11 @@ test("the shipped step-run note includes the stub, the plan, and cross-cell wait
   assert.equal(STEP_RUN_MARKDOWN, md);
   assert.match(md, /We do not use Airflow operators as they are\./);
   assert.match(md, /dag = build_dag\(__file__\)/);
+  assert.match(md, /"task_id": "wait_for_sales_load"/);
+  assert.match(md, /"dag_id": "retail-analytics__nightly-sales-report"/);
+  assert.match(md, /"cell_id": "cell-b"/);
+  assert.match(md, /"upstream": \["wait_for_sales_load"\]/);
   assert.match(md, /"upstream": \["create_cluster", "prepare_config"\]/);
-  assert.match(md, /Parallel, then join\./);
-  assert.match(md, /workflow: retail-analytics\/nightly-sales-report/);
 });
 
 test("the step-run routes only name that document", () => {
